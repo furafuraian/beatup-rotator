@@ -158,6 +158,11 @@ class MagnifierApp:
         ttk.Entry(frame, textvariable=self.vars["output_width"], width=8).grid(row=row, column=1, sticky="w", **pad)
         row += 1
 
+        ttk.Label(frame, text="Refresh rate (FPS)").grid(row=row, column=0, sticky="e", **pad)
+        self.vars["fps"] = tk.StringVar(value=str(self.cfg.get("fps", 30)))
+        ttk.Entry(frame, textvariable=self.vars["fps"], width=8).grid(row=row, column=1, sticky="w", **pad)
+        row += 1
+
         ttk.Button(frame, text="Apply Settings", command=self._apply_settings).grid(
             row=row, column=0, columnspan=2, pady=(10, 4), sticky="we"
         )
@@ -214,6 +219,7 @@ class MagnifierApp:
             self.cfg["region_a"] = self._read_region("region_a")
             self.cfg["region_b"] = self._read_region("region_b")
             self.cfg["output_width"] = int(float(self.vars["output_width"].get()))
+            self.cfg["fps"] = max(1, int(float(self.vars["fps"].get())))
         except ValueError as e:
             messagebox.showerror("Invalid input", str(e))
             return
@@ -260,12 +266,14 @@ class MagnifierApp:
 
         angle = region.get("angle", 0)
         if angle:
-            img = img.rotate(-angle, expand=True, resample=Image.BICUBIC)
+            # BILINEAR is noticeably faster than BICUBIC/LANCZOS and is plenty
+            # sharp for a live game overlay running at high FPS.
+            img = img.rotate(-angle, expand=True, resample=Image.BILINEAR)
 
         target_w = max(20, int(self.cfg["output_width"]))
         ratio = target_w / img.width
         target_h = max(1, int(img.height * ratio))
-        img = img.resize((target_w, target_h), Image.LANCZOS)
+        img = img.resize((target_w, target_h), Image.BILINEAR)
         return img
 
     def _tick(self):
